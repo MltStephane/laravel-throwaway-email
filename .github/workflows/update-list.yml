@@ -1,0 +1,46 @@
+name: update-list
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Refresh the list
+        run: |
+          set -o pipefail
+          php bin/update-list.php | tee "$RUNNER_TEMP/summary.txt"
+
+      # A pull request opened with GITHUB_TOKEN does not start other workflows.
+      - run: composer check
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- resources/lists/domains.txt; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C update-list
+          git commit -m 'chore: update the domain list' -- resources/lists/domains.txt
+          git push --force origin update-list
+          gh pr view update-list --json state --jq .state | grep -qx OPEN || \
+            gh pr create --base main --head update-list --title 'Update the domain list' --body-file "$RUNNER_TEMP/summary.txt"
