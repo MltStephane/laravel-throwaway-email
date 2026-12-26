@@ -78,7 +78,7 @@ The package ships guidelines for [Laravel Boost](https://laravel.com/docs/boost)
 
 ## The list
 
-The domains come from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (CC0) and are bundled with the package. A weekly job opens a pull request with the changes, and stops if a common provider such as Gmail or Outlook would be refused. Run `composer update` to get the new list.
+The domains come from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (CC0) and are bundled with the package. A weekly job opens a pull request with the changes, and stops if a common provider such as Gmail or Outlook would be refused. The new list reaches you with the next release, through `composer update`.
 
 A list never catches everything: a new service, or a real mailbox opened for the occasion, will pass. Combine it with email verification and rate limiting.
 

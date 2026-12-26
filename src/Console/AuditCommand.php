@@ -33,6 +33,12 @@ final class AuditCommand extends Command
 
         // Read through the model, so encrypted casts work.
         foreach ($class::query()->lazyById() as $record) {
+            if (! $record->hasAttribute($column)) {
+                $this->components->error("[{$class}] has no [{$column}] attribute.");
+
+                return self::INVALID;
+            }
+
             $email = $record->getAttribute($column);
             $checked++;
 

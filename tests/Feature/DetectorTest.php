@@ -28,7 +28,7 @@ it('detects a throwaway address however it is written', function (string $email)
 it('catches unusual addresses the email rule accepts', function (string $email) {
     expect(Validator::make(['email' => $email], ['email' => 'email'])->passes())->toBeTrue()
         ->and(ThrowawayEmail::isThrowaway($email))->toBeTrue();
-})->with(['jane@(hello)mailinator.com', '"jane@gmail.com"@mailinator.com', 'jane@mailinator.com']);
+})->with(['jane@(hello)mailinator.com', '"jane@gmail.com"@mailinator.com', 'jane@mailinator.com', 'jane@[mailinator.com]', 'jane@mailinator.com.。', 'jane@。mailinator.com', 'jane@ab--é.mailinator.com']);
 
 it('accepts common providers', function (string $domain) {
     expect(ThrowawayEmail::check("jane@{$domain}")->reason)->toBe(Reason::Unknown);
@@ -46,7 +46,7 @@ it('reports a value without a domain as invalid', function (string $value) {
         ->reason->toBe(Reason::Invalid)
         ->throwaway->toBeFalse()
         ->domain->toBeNull();
-})->with(['', 'jane@', '@', 'jane@[127.0.0.1]', "jane@\xff\xfe"]);
+})->with(['', 'jane@', '@', 'jane@'.str_repeat('a.', 50_000).'com', "jane@\xff\xfe"]);
 
 it('reads internationalized domains', function () {
     config(['throwaway-email.deny' => ['jetéable.fr']]);

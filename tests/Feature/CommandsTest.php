@@ -20,13 +20,16 @@ it('exits with 0 when no address is throwaway', function () {
     $this->artisan('throwaway:check', ['emails' => ['jane@gmail.com']])->assertExitCode(0);
 });
 
-it('audits the existing users without printing addresses', function () {
+beforeEach(function () {
     config(['database.default' => 'testing', 'auth.providers.users.model' => User::class]);
     Schema::create('users', function ($table) {
         $table->id();
         $table->string('email')->nullable();
         $table->timestamps();
     });
+});
+
+it('audits the existing users without printing addresses', function () {
     foreach (['jane@gmail.com', 'secret@mailinator.com', null] as $email) {
         (new User)->forceFill(['email' => $email])->save();
     }
@@ -46,4 +49,10 @@ it('audits the existing users without printing addresses', function () {
 
 it('refuses to audit a class that is not a model', function () {
     $this->artisan('throwaway:audit', ['--model' => 'Nope'])->assertExitCode(2);
+});
+
+it('refuses to audit an attribute that does not exist', function () {
+    (new User)->forceFill(['email' => 'jane@mailinator.com'])->save();
+
+    $this->artisan('throwaway:audit', ['--column' => 'emial'])->assertExitCode(2);
 });

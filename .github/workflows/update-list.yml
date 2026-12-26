@@ -5,42 +5,68 @@ on:
     - cron: '17 5 * * 1'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
-  update:
+  # Runs third-party code (Composer packages): no write access here.
+  check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
 
-      - run: composer update --prefer-dist --no-interaction --no-progress
-
       - name: Refresh the list
         run: |
           set -o pipefail
-          php bin/update-list.php | tee "$RUNNER_TEMP/summary.txt"
+          mkdir "$RUNNER_TEMP/list"
+          php bin/update-list.php | tee "$RUNNER_TEMP/list/summary.txt"
+          cp resources/lists/domains.txt "$RUNNER_TEMP/list/"
 
-      # A pull request opened with GITHUB_TOKEN does not start other workflows.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: list
+          path: ${{ runner.temp }}/list
+
+      # A pull request opened with GITHUB_TOKEN does not start the tests workflow.
+      - run: composer update --prefer-dist --no-interaction --no-progress
       - run: composer check
+
+  pull-request:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: list
+          path: ${{ runner.temp }}/list
 
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp "$RUNNER_TEMP/list/domains.txt" resources/lists/domains.txt
           if git diff --quiet -- resources/lists/domains.txt; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -C update-list
           git commit -m 'chore: update the domain list' -- resources/lists/domains.txt
           git push --force origin update-list
-          gh pr view update-list --json state --jq .state | grep -qx OPEN || \
-            gh pr create --base main --head update-list --title 'Update the domain list' --body-file "$RUNNER_TEMP/summary.txt"
+          if [ "$(gh pr list --head update-list --state open --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head update-list --title 'Update the domain list' --body-file "$RUNNER_TEMP/list/summary.txt"
+          fi
