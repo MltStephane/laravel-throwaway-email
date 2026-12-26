@@ -10,6 +10,56 @@ composer require mltstephane/laravel-throwaway-email
 
 Requires PHP 8.3+ and Laravel 12 or 13.
 
+## AI agent instructions
+
+Paste this into your coding agent, from the root of your Laravel app:
+
+```text
+Refuse disposable email addresses in this Laravel app with mltstephane/laravel-throwaway-email.
+
+1. Install
+   - Check that the app runs PHP 8.3+ and Laravel 12 or 13. If not, stop and tell me.
+   - Run: composer require mltstephane/laravel-throwaway-email
+   - The service provider is auto-discovered. Do not publish the config unless a domain must be allowed or denied.
+
+2. Implement
+   - Find every place where a user sets an email address: registration, profile update, invitation, checkout, API. Look in form requests, controllers, Livewire components and Fortify actions.
+   - Add `new NotThrowaway` (MltStephane\ThrowawayEmail\Rules\NotThrowaway) next to the existing `email` rule. Keep the other rules.
+   - Do not add it to login or password reset: existing users must still get in.
+   - On update forms, apply it only when the address changes, or existing users can no longer save.
+   - Do not write your own domain list or regex, and do not edit files in vendor/.
+
+3. Test, in this app's test suite and style (Pest or PHPUnit)
+   - Call `ThrowawayEmail::fake('spam.test')` (MltStephane\ThrowawayEmail\Facades\ThrowawayEmail) at the start of each test: only spam.test is then throwaway.
+   - For each form changed, test that jane@spam.test is refused with an error on the email field and nothing is saved, and that a normal address is accepted.
+   - For each update form, test that a user who already has a spam.test address can save without changing it.
+   - Remove the rule for a moment: the refusal test must fail. Put it back.
+   - If the app uses `email:dns`, spam.test is refused for lack of DNS records: fake a domain that passes that check instead.
+
+   Example, to adapt to the real route and fields:
+
+   it('refuses a throwaway address at registration', function () {
+       ThrowawayEmail::fake('spam.test');
+
+       $this->post('/register', [
+           'name' => 'Jane',
+           'email' => 'jane@spam.test',
+           'password' => 'a-long-password',
+           'password_confirmation' => 'a-long-password',
+       ])->assertSessionHasErrors('email');
+
+       $this->assertDatabaseMissing('users', ['email' => 'jane@spam.test']);
+   });
+
+4. Verify
+   - Run the test suite.
+   - Run: php artisan throwaway:check jane@mailinator.com --json
+     It must report "throwaway": true. Exit code 1 is expected.
+   - Tell me which forms you changed, which you left out and why.
+```
+
+The package also ships guidelines for [Laravel Boost](https://laravel.com/docs/boost): select it when you run `php artisan boost:install`.
+
 ## Validate
 
 ```php
@@ -71,10 +121,6 @@ ThrowawayEmail::fake();            // nothing is
 ```
 
 Your tests no longer depend on the content of the real list.
-
-## AI agents
-
-The package ships guidelines for [Laravel Boost](https://laravel.com/docs/boost): select it when you run `php artisan boost:install`.
 
 ## The list
 
